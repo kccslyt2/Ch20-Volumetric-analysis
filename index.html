@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Interactive Titration Laboratory Simulator</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f8fafc; color: #334155; margin: 0; padding: 0; padding-bottom: 40px; }
+        .header-bar { background-color: #1e3a8a; color: white; padding: 20px; border-bottom: 3px solid #0f172a; }
+        .header-bar h1 { margin: 0; font-size: 22px; }
+        .container { width: 90%; max-width: 800px; margin: 20px auto; }
+        
+        #errorLog { display: none; background-color: #fee2e2; color: #991b1b; padding: 15px; border: 2px solid #ef4444; border-radius: 6px; font-weight: bold; margin-bottom: 20px; }
+
+        .panel { background-color: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; padding: 20px; margin-bottom: 20px; }
+        h3 { margin-top: 0; margin-bottom: 15px; font-size: 18px; color: #0f172a; }
+        label { display: block; font-size: 12px; font-weight: bold; color: #64748b; margin-bottom: 5px; text-transform: uppercase; }
+        select { width: 100%; padding: 10px; margin-bottom: 20px; border: 1px solid #94a3b8; background-color: #f8fafc; font-size: 14px; }
+        
+        .btn-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; }
+        .btn-cell { padding: 5px; width: 50%; }
+        .btn { width: 100%; padding: 12px; border: none; border-radius: 6px; color: white; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 12px; }
+        .btn-blue { background-color: #2563eb; }
+        .btn-dark { background-color: #1e3a8a; }
+        .btn-green { background-color: #059669; margin-bottom: 10px; }
+        .btn-gray { background-color: #94a3b8; color: #ffffff; margin-bottom: 10px; }
+
+        .dashboard { background-color: #0f172a; color: white; border-radius: 6px; padding: 20px; margin-bottom: 20px; }
+        .metrics-table { width: 100%; text-align: center; margin-bottom: 20px; border-bottom: 1px solid #334155; padding-bottom: 15px; }
+        .metric-cell { width: 33%; vertical-align: top; }
+        .metric-title { font-size: 11px; color: #94a3b8; text-transform: uppercase; font-weight: bold; display: block; margin-bottom: 5px; }
+        .metric-value { font-size: 22px; font-weight: bold; }
+        #volVal { color: #60a5fa; } 
+        #phVal { color: #fbbf24; } 
+        #hVal { color: #34d399; font-size: 14px; font-family: "Courier New", Courier, monospace; }
+
+        .beaker-table { width: 100%; text-align: center; }
+        .beaker-cell { width: 50%; padding: 10px; }
+        .beaker-inner { background-color: #1e293b; padding: 15px; border-radius: 6px; border: 1px solid #334155; }
+        .beaker-title { font-size: 11px; color: #cbd5e1; text-transform: uppercase; font-weight: bold; display: block; margin-bottom: 10px; }
+        .glass { width: 45px; height: 55px; border-left: 2px solid #94a3b8; border-right: 2px solid #94a3b8; border-bottom: 2px solid #94a3b8; margin: 0 auto 10px auto; background-color: #0f172a; position: relative; }
+        .fluid { width: 100%; height: 35px; background-color: transparent; position: absolute; bottom: 0; left: 0; }
+
+        .canvas-wrapper { background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 15px; margin-bottom: 20px; text-align: center; overflow-x: auto; }
+        
+        /* The new Graph Area that does not use Canvas */
+        #graphArea { 
+            position: relative; 
+            width: 600px; 
+            height: 400px; 
+            background-color: #ffffff; 
+            border: 1px solid #94a3b8; 
+            margin: 0 auto; 
+            overflow: hidden;
+        }
+
+        .theory-box { background-color: #eff6ff; border: 1px solid #bfdbfe; padding: 15px; border-radius: 6px; font-size: 14px; color: #1e40af; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+    <div class="header-bar">
+        <h1>Complete Interactive Titration Workspace</h1>
+    </div>
+
+    <div class="container">
+        
+        <div id="errorLog"></div>
+
+        <div class="panel">
+            <h3>System Parameters</h3>
+            <label>Titration Environment</label>
+            <select id="titrationType" onchange="changeType()">
+                <option value="SA_SB">Strong Acid (HCl) vs Strong Base (NaOH)</option>
+                <option value="SA_WB">Strong Acid (HCl) vs Weak Base (NH3)</option>
+                <option value="WA_SB">Weak Acid (CH3COOH) vs Strong Base (NaOH)</option>
+                <option value="WA_WB">Weak Acid (CH3COOH) vs Weak Base (NH3)</option>
+            </select>
+
+            <label>Volumetric Additions</label>
+            <table class="btn-table">
+                <tr>
+                    <td class="btn-cell"><button class="btn btn-blue" onclick="clickDrop()">Dropwise (+0.1 mL)</button></td>
+                    <td class="btn-cell"><button class="btn btn-dark" onclick="clickPour()">Macro (+1.0 mL)</button></td>
+                </tr>
+            </table>
+            
+            <button id="autoBtn" class="btn btn-green" onclick="clickAuto()">Auto Titrate</button>
+            <button class="btn btn-gray" onclick="clickReset()">Reset Laboratory</button>
+        </div>
+
+        <div class="dashboard">
+            <table class="metrics-table">
+                <tr>
+                    <td class="metric-cell">
+                        <span class="metric-title">Titrant Added</span>
+                        <div class="metric-value"><span id="volVal">0.0</span> <span style="font-size:14px; font-weight:normal; color:#94a3b8;">mL</span></div>
+                    </td>
+                    <td class="metric-cell">
+                        <span class="metric-title">Solution pH</span>
+                        <div id="phVal" class="metric-value">1.00</div>
+                    </td>
+                    <td class="metric-cell">
+                        <span class="metric-title">[H+] Conc.</span>
+                        <div id="hVal" class="metric-value">1.00e-1 M</div>
+                    </td>
+                </tr>
+            </table>
+
+            <table class="beaker-table">
+                <tr>
+                    <td class="beaker-cell">
+                        <div class="beaker-inner">
+                            <span class="beaker-title">Phenolphthalein</span>
+                            <div class="glass"><div id="pFlask" class="fluid"></div></div>
+                            <span id="pText" style="font-weight:bold; font-size: 12px; color: #94a3b8;">Colorless</span>
+                        </div>
+                    </td>
+                    <td class="beaker-cell">
+                        <div class="beaker-inner">
+                            <span class="beaker-title">Methyl Orange</span>
+                            <div class="glass"><div id="mFlask" class="fluid"></div></div>
+                            <span id="mText" style="font-weight:bold; font-size: 12px; color: #ef4444;">Red</span>
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="panel">
+            <h3>Continuous Potentiometric Curve</h3>
+            <div class="canvas-wrapper">
+                <div id="graphArea"></div>
+            </div>
+            
+            <div class="theory-box">
+                <strong style="display:block; margin-bottom: 5px;">Chemical Interpretation Analysis</strong>
+                <div id="eduTarget">Analyzing chemical boundaries...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.onerror = function(message, source, lineno, colno, error) {
+            var log = document.getElementById('errorLog');
+            if (log) {
+                log.style.display = 'block';
+                log.innerHTML = "SYSTEM ERROR DETECTED: <br>" + message + " (Line: " + lineno + ")";
+            }
+            return false; 
+        };
+
+        var currentVolume = 0.0;
+        var autoPlayInterval = null;
+
+        function safeLog10(val) {
+            if (val <= 0) return -14;
+            return Math.log(val) / Math.LN10;
+        }
+
+        function solvePH(type, Vt) {
+            if (Vt < 0) Vt = 0;
+            if (Vt > 50) Vt = 50;
+
+            if (type === 'SA_SB') {
+                if (Vt < 24.9) { return -safeLog10((25.0 - Vt) * 0.1 / (25.0 + Vt)); } 
+                else if (Vt > 25.1) { return 14 + safeLog10((Vt - 25.0) * 0.1 / (25.0 + Vt)); } 
+                else {
+                    if (Vt <= 25.0) { return 3.70 + ((Vt - 24.9) / 0.1) * (7.00 - 3.70); } 
+                    else { return 7.00 + ((Vt - 25.0) / 0.1) * (10.30 - 7.00); }
+                }
+            }
+            if (type === 'SA_WB') {
+                if (Vt < 24.9) { return -safeLog10((25.0 - Vt) * 0.1 / (25.0 + Vt)); } 
+                else if (Vt > 25.1) { return 14 - (4.74 + safeLog10(25.0 / (Vt - 25.0))); } 
+                else {
+                    if (Vt <= 25.0) { return 3.70 + ((Vt - 24.9) / 0.1) * (5.28 - 3.70); } 
+                    else { return 5.28 + ((Vt - 25.0) / 0.1) * (7.86 - 5.28); }
+                }
+            }
+            if (type === 'WA_SB') {
+                if (Vt === 0) return 2.87;
+                if (Vt < 1.0) return 2.87 + Vt * (3.36 - 2.87);
+                if (Vt >= 1.0 && Vt < 24.9) { return 4.74 + safeLog10(Vt / (25.0 - Vt)); } 
+                else if (Vt > 25.1) { return 14 + safeLog10((Vt - 25.0) * 0.1 / (25.0 + Vt)); } 
+                else {
+                    if (Vt <= 25.0) { return 7.14 + ((Vt - 24.9) / 0.1) * (8.72 - 7.14); } 
+                    else { return 8.72 + ((Vt - 25.0) / 0.1) * (10.30 - 8.72); }
+                }
+            }
+            if (type === 'WA_WB') {
+                if (Vt === 0) return 2.87;
+                if (Vt < 1.5) return 2.87 + Vt * (3.52 - 2.87);
+                if (Vt >= 1.5 && Vt < 24.0) { return 4.74 + safeLog10(Vt / (25.0 - Vt)); } 
+                else if (Vt > 26.0) { return 14 - (4.74 + safeLog10(25.0 / (Vt - 25.0))); } 
+                else {
+                    if (Vt <= 25.0) { return 6.12 + ((Vt - 24.0) / 1.0) * (7.00 - 6.12); } 
+                    else { return 7.00 + ((Vt - 25.0) / 1.0) * (7.88 - 7.00); }
+                }
+            }
+            return 7.0;
+        }
+
+        function drawChart(type, currentVolume, currentPH) {
+            var box = document.getElementById('graphArea');
+            if (!box) return;
+            box.innerHTML = ''; // Wipe graph clean
+
+            var w = 600; var h = 400;
+            var padLeft = 45; var padRight = 20; var padTop = 20; var padBottom = 40;
+            var plotW = w - padLeft - padRight; var plotH = h - padTop - padBottom;
+            
+            function transX(v) { return padLeft + (v / 50.0) * plotW; }
+            function transY(ph) { return padTop + plotH - (ph / 14.0) * plotH; }
+            
+            // Draw Pink Indicator Background
+            var pinkBG = document.createElement('div');
+            pinkBG.style.position = 'absolute'; pinkBG.style.left = padLeft + 'px'; 
+            pinkBG.style.top = transY(10.0) + 'px'; pinkBG.style.width = plotW + 'px';
+            pinkBG.style.height = (transY(8.2) - transY(10.0)) + 'px';
+            pinkBG.style.backgroundColor = '#fff1f2';
+            box.appendChild(pinkBG);
+
+            // Draw Orange Indicator Background
+            var orgBG = document.createElement('div');
+            orgBG.style.position = 'absolute'; orgBG.style.left = padLeft + 'px'; 
+            orgBG.style.top = transY(4.4) + 'px'; orgBG.style.width = plotW + 'px';
+            orgBG.style.height = (transY(3.1) - transY(4.4)) + 'px';
+            orgBG.style.backgroundColor = '#fff7ed';
+            box.appendChild(orgBG);
+
+            // Draw Y-Axis labels
+            for (var ph = 0; ph <= 14; ph += 2) {
+                var yLine = document.createElement('div');
+                yLine.style.position = 'absolute'; yLine.style.left = padLeft + 'px'; yLine.style.top = transY(ph) + 'px';
+                yLine.style.width = plotW + 'px'; yLine.style.height = '1px'; yLine.style.backgroundColor = '#e2e8f0';
+                box.appendChild(yLine);
+
+                var yText = document.createElement('div');
+                yText.style.position = 'absolute'; yText.style.left = '10px'; yText.style.top = (transY(ph) - 6) + 'px';
+                yText.style.width = '25px'; yText.style.textAlign = 'right';
+                yText.style.fontSize = '11px'; yText.style.color = '#64748b'; yText.innerText = ph;
+                box.appendChild(yText);
+            }
+
+            // Draw X-Axis labels
+            for (var vol = 0; vol <= 50; vol += 5) {
+                var xLine = document.createElement('div');
+                xLine.style.position = 'absolute'; xLine.style.left = transX(vol) + 'px'; xLine.style.top = padTop + 'px';
+                xLine.style.width = '1px'; xLine.style.height = plotH + 'px'; xLine.style.backgroundColor = '#e2e8f0';
+                box.appendChild(xLine);
+
+                var xText = document.createElement('div');
+                xText.style.position = 'absolute'; xText.style.left = (transX(vol) - 10) + 'px'; xText.style.top = (padTop + plotH + 5) + 'px';
+                xText.style.width = '20px'; xText.style.textAlign = 'center';
+                xText.style.fontSize = '11px'; xText.style.color = '#64748b'; xText.innerText = vol;
+                box.appendChild(xText);
+            }
+
+            // Draw the Title
+            var titleText = document.createElement('div');
+            titleText.style.position = 'absolute'; titleText.style.left = '0px'; titleText.style.top = (h - 25) + 'px';
+            titleText.style.width = '600px'; titleText.style.textAlign = 'center';
+            titleText.style.fontSize = '12px'; titleText.style.fontWeight = 'bold'; titleText.style.color = '#475569';
+            titleText.innerText = 'Volume of Base Titrant Added (mL)';
+            box.appendChild(titleText);
+
+            // DRAW THE CURVE OUT OF HTML DOTS
+            for (var v = 0; v <= 50.0; v += 0.2) {
+                var dotPH = solvePH(type, v);
+                var dot = document.createElement('div');
+                dot.style.position = 'absolute';
+                dot.style.left = transX(v) + 'px';
+                dot.style.top = transY(dotPH) + 'px';
+                dot.style.width = '4px'; dot.style.height = '4px';
+                dot.style.backgroundColor = '#2563eb';
+                dot.style.borderRadius = '50%';
+                box.appendChild(dot);
+            }
+
+            // Draw the Current Yellow Tracker Dot
+            var cx = transX(currentVolume); var cy = transY(currentPH);
+            var tracker = document.createElement('div');
+            tracker.style.position = 'absolute'; tracker.style.left = (cx - 6) + 'px'; tracker.style.top = (cy - 6) + 'px';
+            tracker.style.width = '10px'; tracker.style.height = '10px';
+            tracker.style.backgroundColor = '#fbbf24'; tracker.style.border = '2px solid #0f172a'; tracker.style.borderRadius = '50%';
+            box.appendChild(tracker);
+        }
+
+        function syncIndicatorColors(ph) {
+            var pFlask = document.getElementById('pFlask');
+            var pText = document.getElementById('pText');
+            var mFlask = document.getElementById('mFlask');
+            var mText = document.getElementById('mText');
+
+            if (pFlask && pText) {
+                if (ph < 8.2) {
+                    pFlask.style.backgroundColor = 'transparent'; pText.innerText = "Colorless"; pText.style.color = "#94a3b8";
+                } else if (ph > 10.0) {
+                    pFlask.style.backgroundColor = '#ec4899'; pText.innerText = "Magenta"; pText.style.color = "#ec4899";
+                } else {
+                    pFlask.style.backgroundColor = '#f472b6'; pText.innerText = "Faint Pink"; pText.style.color = "#f472b6";
+                }
+            }
+
+            if (mFlask && mText) {
+                if (ph < 3.1) {
+                    mFlask.style.backgroundColor = '#ef4444'; mText.innerText = "Red"; mText.style.color = "#ef4444";
+                } else if (ph > 4.4) {
+                    mFlask.style.backgroundColor = '#fbbf24'; mText.innerText = "Yellow"; mText.style.color = "#fbbf24";
+                } else {
+                    mFlask.style.backgroundColor = '#f97316'; mText.innerText = "Orange"; mText.style.color = "#f97316";
+                }
+            }
+        }
+
+        function updateTheoryCard(type) {
+            var el = document.getElementById('eduTarget');
+            if (!el) return;
+            var txt = '';
+            if (type === 'SA_SB') { txt = '<strong>Strong Acid vs Strong Base</strong><br>The curve starts at pH 1.00. The equivalence point features a massive, vertical inflection jump spanning from pH 3 to 11.<br><span style="color:#059669; font-weight:bold;">Indicator choice:</span> Both Phenolphthalein and Methyl Orange change color instantly within this large vertical threshold.'; }
+            else if (type === 'SA_WB') { txt = '<strong>Strong Acid vs Weak Base</strong><br>Equivalence point occurs in the acidic zone (~pH 5.28) because the conjugate acid formed undergoes hydrolysis.<br><span style="color:#059669; font-weight:bold;">Indicator choice:</span> Methyl Orange is ideal. Phenolphthalein changes prematurely.'; }
+            else if (type === 'WA_SB') { txt = '<strong>Weak Acid vs Strong Base</strong><br>Equivalence point is basic (~pH 8.72) because the conjugate base anion undergoes hydrolysis.<br><span style="color:#059669; font-weight:bold;">Indicator choice:</span> Phenolphthalein perfectly intersects the basic vertical inflection jump.'; }
+            else if (type === 'WA_WB') { txt = '<strong>Weak Acid vs Weak Base</strong><br>This system lacks a sharp vertical inflection region entirely. It exhibits a slow, continuous S-shaped curve.<br><span style="color:#dc2626; font-weight:bold;">Indicator choice:</span> Neither indicator is suitable. No sudden pH step exists.'; }
+            el.innerHTML = txt;
+        }
+
+        function refreshSimulation() {
+            var typeSel = document.getElementById('titrationType');
+            var type = typeSel ? typeSel.value : 'SA_SB';
+            
+            var ph = solvePH(type, currentVolume);
+            var hConc = Math.pow(10, -ph);
+            
+            var vTxt = document.getElementById('volVal');
+            var pTxt = document.getElementById('phVal');
+            var hTxt = document.getElementById('hVal');
+            
+            if (vTxt) vTxt.innerText = currentVolume.toFixed(1);
+            if (pTxt) pTxt.innerText = ph.toFixed(2);
+            
+            if (hTxt) {
+                var hStr = hConc.toExponential(2);
+                if (hStr === undefined) hStr = "0.00e0";
+                hTxt.innerText = hStr + " M";
+            }
+            
+            syncIndicatorColors(ph);
+            drawChart(type, currentVolume, ph);
+        }
+
+        function stopAutoPlay() {
+            if (autoPlayInterval !== null) {
+                clearInterval(autoPlayInterval);
+                autoPlayInterval = null;
+                var btn = document.getElementById('autoBtn');
+                if (btn) {
+                    btn.innerHTML = "Auto Titrate";
+                    btn.style.backgroundColor = "#059669";
+                }
+            }
+        }
+
+        function handleStep(amt) {
+            currentVolume = currentVolume + amt;
+            if (currentVolume < 0.0) currentVolume = 0.0;
+            if (currentVolume > 50.0) currentVolume = 50.0;
+            refreshSimulation();
+            if (currentVolume >= 50.0) stopAutoPlay();
+        }
+
+        function clickDrop() { stopAutoPlay(); handleStep(0.1); }
+        function clickPour() { stopAutoPlay(); handleStep(1.0); }
+        function clickReset() { stopAutoPlay(); currentVolume = 0.0; refreshSimulation(); }
+        
+        function clickAuto() {
+            if (autoPlayInterval !== null) {
+                stopAutoPlay();
+            } else {
+                if (currentVolume >= 50.0) currentVolume = 0.0;
+                var btn = document.getElementById('autoBtn');
+                if (btn) {
+                    btn.innerHTML = "Pause Running"; 
+                    btn.style.backgroundColor = "#d97706"; 
+                }
+                autoPlayInterval = setInterval(function() { handleStep(0.1); }, 40);
+            }
+        }
+
+        function changeType() {
+            stopAutoPlay();
+            currentVolume = 0.0;
+            refreshSimulation();
+            var typeSel = document.getElementById('titrationType');
+            if (typeSel) updateTheoryCard(typeSel.value);
+        }
+
+        window.onload = function() {
+            refreshSimulation();
+            var typeSel = document.getElementById('titrationType');
+            if (typeSel) updateTheoryCard(typeSel.value);
+        };
+    </script>
+</body>
+</html>
